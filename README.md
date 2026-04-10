@@ -1,26 +1,68 @@
 # secs
 
-`secs` 目前是一個以 **SECS-II 訊息文件整理** 為主的 Python 專案。  
-就目前 codebase 來看，核心價值在 `docs/secs/` 內按語言與 stream 分類的訊息說明文件；執行程式部分仍只有最小化的 `main.py` 樣板入口。
+`secs` 是一個 SECS/GEM (SEMI Equipment Communications Standard / Generic Equipment Model) 實作專案，使用 Python 開發，透過 `dmhclient` 函式庫處理 SECS-II 訊息通訊。
 
-## 專案現況
+目前專案包含兩大部分：
+- **SECS-II 訊息文件**：`docs/secs/` 內按語言與 stream 分類的訊息定義與範例
+- **通訊框架**：基於 `dmhclient` 的 SECS/HSMS 訊息處理（開發中）
 
-- 主要產出是 SECS-II message documentation，不是完整的 SECS/HSMS runtime library。
-- Python 執行環境以 `uv` 管理，要求 `Python >= 3.10`。
-- `main.py` 目前只會輸出 `Hello from secs!`，尚未提供實際的解析、查詢或產碼功能。
-- 根據目前內容，這個 repo 更接近「SECS-II 規格知識庫 / 文件倉庫」，而不是可直接整合到設備通訊流程的 SDK。
+## Commands
+
+```bash
+# Run the project
+uv run python main.py
+
+# Add a dependency
+uv add <package>
+
+# Run a script/tool
+uv run <command>
+```
+
+## SECS/GEM Architecture
+
+SECS-II messages follow an `SxFy` naming convention: Stream `x` groups related functions, Function `y` is the specific message. Odd functions are requests (often suffixed `R`), even functions are replies.
+
+### Key Streams
+
+| Stream | Purpose |
+|--------|---------|
+| S1 | Equipment status and control (online/offline, status variables) |
+| S2 | Equipment control and data collection (constants, reports, events, remote commands) |
+| S3 | Material status |
+| S5 | Alarms |
+| S6 | Data collection / event reporting |
+| S7 | Process programs |
+| S9 | Error messages |
+| S10 | Terminal services |
+
+### `dmhclient` Library Conventions
+
+Message handlers are registered with `sp.messageTypeAdd(stream, function, handler_fn)` where `sp` is a `SecsEquip` or `SecsHost` connection object.
+
+Handler signature:
+```python
+def secs_receive_SxFy(sp, stream:int, function:int, send_reply:bool, transactionID:int, TSN_data:str, header:str):
+```
+
+TSN data parsing uses:
+- `lsplit(TSN_data)` — splits a list structure into elements
+- `lindex(data, n)` — accesses nth element
+- `ljoin(parts)` — builds a list structure from parts
+- `sp.sendReply(stream, function, transactionID, data)` — sends a reply
+- `sp.sendS9(7, header)` — sends S9F7 (illegal data) on parse error
 
 ## Repository Structure
 
 ```text
 .
-├── main.py                    # 專案入口，目前為最小化範例
-├── pyproject.toml             # Python 專案設定，使用 uv 管理
+├── main.py                    # Entry point
+├── pyproject.toml             # Project metadata and dependencies (managed by uv)
 ├── uv.lock                    # uv lockfile
-├── CLAUDE.md                  # 針對代理工具的開發說明
+├── CLAUDE.md                  # AI agent development instructions
 └── docs/
     └── secs/
-        ├── python/            # Python 版本的 SECS-II 訊息文件
+        ├── python/            # Python SECS-II message docs
         │   ├── stream1/
         │   ├── stream2/
         │   ├── stream3/
@@ -29,125 +71,73 @@
         │   ├── stream7/
         │   ├── stream9/
         │   └── stream10/
-        └── cs/                # C# 版本的 SECS-II 訊息文件
+        └── cs/                # C# SECS-II message docs
             ├── stream1/
-            └── stream2/
+            ├── stream2/
+            ├── stream5/
+            ├── stream6/
+            ├── stream7/
+            ├── stream9/
+            └── stream10/
 ```
 
-## 文件覆蓋範圍
+## Documentation Coverage
 
-目前 `docs/secs/` 共收錄 **329** 個檔案。
+`docs/secs/` 共收錄 **427** 個訊息文件。
 
-### Python 文件
+### Python Docs — 231 files
 
-`docs/secs/python/` 目前包含 **239** 個檔案，涵蓋以下 streams：
+| Stream | Topic | Files |
+|--------|-------|------:|
+| stream1 | Equipment Status | 24 |
+| stream2 | Equipment Control | 63 |
+| stream3 | Material Handling | 36 |
+| stream5 | Alarm Handling | 18 |
+| stream6 | Data Collection | 30 |
+| stream7 | Process Program | 44 |
+| stream9 | Error Messages | 7 |
+| stream10 | Terminal Services | 9 |
 
-| Stream | 主題 | 檔案數 |
-| --- | --- | ---: |
-| `stream1` | Equipment Status | 25 |
-| `stream2` | Equipment Control | 64 |
-| `stream3` | Material Handling | 37 |
-| `stream5` | Alarm Handling | 19 |
-| `stream6` | Data Collection | 31 |
-| `stream7` | Process Program | 45 |
-| `stream9` | Error Messages | 8 |
-| `stream10` | Terminal Services | 10 |
+### C# Docs — 196 files
 
-### C# 文件
+| Stream | Topic | Files |
+|--------|-------|------:|
+| stream1 | Equipment Status | 24 |
+| stream2 | Device Control | 64 |
+| stream5 | Alarm Handling | 18 |
+| stream6 | Data Collection | 30 |
+| stream7 | Process Program | 44 |
+| stream9 | Error Messages | 7 |
+| stream10 | Terminal Services | 9 |
 
-`docs/secs/cs/` 目前包含 **90** 個檔案，涵蓋以下 streams：
+## Document Format
 
-| Stream | 主題 | 檔案數 |
-| --- | --- | ---: |
-| `stream1` | Equipment Status | 25 |
-| `stream2` | Device Control | 65 |
+Each message document follows a consistent structure:
 
-## 文件內容格式
+1. **Title** — e.g. `S2F41R - Host Command Send`
+2. **Direction** — `Host Only`, `Equipment Only`, or `Host and Equipment`
+3. **Message Format** — SECS list notation describing the payload structure
+4. **Code Example** — Python or C# receive/reply handler snippet
 
-從目前檔案內容來看，單篇 message 文件大致遵循固定模式：
+Example files:
+- `docs/secs/python/stream2/s2f41r.md` — Python handler example
+- `docs/secs/cs/stream2/S2F41R.md` — C# handler example
 
-1. 標題  
-   例如 `S2F41R - Host Command Send`
-2. 方向說明  
-   例如 `Host Only`、`Equipment Only`、`Host and Equipment`
-3. 訊息格式  
-   使用 SECS list notation 描述 payload 結構
-4. 語言範例  
-   視檔案而定，可能附上 Python 或 C# 的接收／回覆程式片段
+## How to Use
 
-以 `docs/secs/python/stream2/s2f41r.md` 為例，除了 message format 外，也提供了 Python 接收函式範例；  
-`docs/secs/cs/stream2/S2F41R.md` 則提供對應的 C# receive handler 範例。
+1. Start from each stream's `README.md` for an overview and function list.
+2. Drill into individual `SxFy` files for format and direction details.
+3. Check the corresponding `python/` or `cs/` version for language-specific examples.
 
-## 可從這個 repo 取得什麼
+Quick access points:
+- `docs/secs/python/stream{1,2,3,5,6,7,9,10}/README.md`
+- `docs/secs/cs/stream{1,2,5,6,7,9,10}/README.md`
 
-- 依 stream/function 瀏覽 SECS-II 訊息定義
-- 快速查 message 名稱、方向與 payload 格式
-- 參考部分 Python / C# message handling 範例
-- 透過各 stream 的 `README.md` 先看總表，再進入單一 message 文件
+## Tech Setup
 
-## 目前沒有的內容
-
-根據現在的 codebase，以下能力尚未實作：
-
-- 可用的 SECS/HSMS 通訊 client 或 server
-- 訊息編碼／解碼函式庫
-- 自動搜尋或索引工具
-- 測試案例
-- CLI 查詢功能
-- 從文件自動產生程式碼的腳本
-
-## 如何執行
-
-如果只是確認 Python 專案可以啟動：
-
-```bash
-uv run python main.py
-```
-
-目前預期輸出為：
-
-```text
-Hello from secs!
-```
-
-## 如何使用這份文件
-
-建議閱讀方式：
-
-1. 先從各 stream 的 `README.md` 看總覽與 function 清單。
-2. 再進入單一 `SxFy` 文件查看格式與方向。
-3. 若需要語言範例，優先查對應的 `python/` 或 `cs/` 版本。
-
-常用入口：
-
-- `docs/secs/python/stream1/README.md`
-- `docs/secs/python/stream2/README.md`
-- `docs/secs/python/stream3/README.md`
-- `docs/secs/python/stream5/README.md`
-- `docs/secs/python/stream6/README.md`
-- `docs/secs/python/stream7/README.md`
-- `docs/secs/python/stream9/README.md`
-- `docs/secs/python/stream10/README.md`
-- `docs/secs/cs/stream1/README.md`
-- `docs/secs/cs/stream2/README.md`
-
-## 技術設定
-
-`pyproject.toml` 目前設定如下：
-
-- 專案名稱：`secs`
-- 版本：`0.1.0`
-- Python 需求：`>=3.10`
-- 相依套件：目前為空
-
-這表示 repo 現階段還在非常早期，主要重點仍是文件整理，而不是應用程式實作。
-
-## 後續可演進方向
-
-如果要把這個 repo 從文件集進一步做成工具，可以優先考慮：
-
-- 建立 message index / search CLI
-- 將 Markdown 中的格式定義轉成結構化 JSON
-- 自動驗證各 stream README 與單篇文件是否一致
-- 產生 Python / C# typed models 或 handler skeleton
-- 補上測試與文件生成流程
+- **Project name:** `secs`
+- **Version:** `0.1.0`
+- **Python:** `>=3.10`
+- **Package manager:** `uv`
+- **SECS/HSMS library:** `dmhclient`
+- **Dependencies:** see `pyproject.toml`
