@@ -11,3 +11,6 @@ wheels/
 
 # Firecrawl cache
 .firecrawl/
+
+# Remember session data
+.remember/
